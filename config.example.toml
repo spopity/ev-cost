@@ -1,0 +1,32 @@
+# ev-cost configuration. Installed copy: /etc/ev-cost/config.toml
+# The Home Assistant token is kept separately in /etc/ev-cost/token (see set-token.sh).
+
+[homeassistant]
+url = "http://192.168.69.131"
+charger_entity = "sensor.front_gate_de_ev_charger_status"
+poll_interval_s = 60
+first_import_days = 9            # how far back the first run looks (HA keeps about 10 days)
+
+[tariff]
+# All-in price per kWh incl. VAT and distribution. Changing it affects new charging only.
+name = "D2"
+price_per_kwh = 0.206
+
+# Day/night rates (optional): local time, first match wins, may wrap midnight.
+# [[tariff.periods]]
+# name = "NT"
+# price_per_kwh = 0.1526
+# days = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+# start = "22:00"
+# end = "06:00"
+
+[web]
+host = "0.0.0.0"
+port = 8090
+
+[general]
+timezone = "Europe/Bratislava"
+currency = "EUR"
+locale = "sk-SK"
+data_dir = "/var/lib/ev-cost"
+backup_keep = 14

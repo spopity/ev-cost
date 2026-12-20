@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>ID.3 charging</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231baf7a'/%3E%3Cpath d='M18.5 3 7 18h7l-1.5 11L25 13h-7.2z' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<main>
+<header><h1>ID.3 charging</h1><p id="status" class="muted" role="status">Loading…</p></header>
+<p id="error" class="error" role="alert" hidden></p>
+
+<section class="tiles" id="tiles" aria-label="Summary"></section>
+<p id="hint" class="muted"></p>
+
+<nav class="add" aria-label="Add an entry">
+  <button data-form="odometer">+ Odometer</button>
+  <button data-form="charge">+ Charge</button>
+  <button data-form="expense">+ Other cost</button>
+</nav>
+
+<section><h2>By month</h2><div class="scroll"><table id="months"></table></div></section>
+<section><h2>By year</h2><div class="scroll"><table id="years"></table></div></section>
+<section><h2>Charges</h2><div class="scroll"><table id="charges"></table></div></section>
+<section><h2>Odometer</h2><div class="scroll"><table id="odometer"></table></div></section>
+<section><h2>Other costs</h2><div class="scroll"><table id="expenses"></table></div></section>
+<footer class="muted">Download CSV:
+  <a href="export.csv?kind=charges">charges</a> · <a href="export.csv?kind=months">months</a> ·
+  <a href="export.csv?kind=odometer">odometer</a> · <a href="export.csv?kind=expenses">other costs</a></footer>
+</main>
+
+<dialog id="dialog" aria-labelledby="dtitle">
+  <form id="form" novalidate>
+    <h2 id="dtitle"></h2>
+    <div id="fields"></div>
+    <p id="ferror" class="error" role="alert" hidden></p>
+    <div class="actions">
+      <button type="button" id="del" class="danger">Delete</button><span></span>
+      <button type="button" id="cancel">Cancel</button><button type="submit" class="primary">Save</button>
+    </div>
+  </form>
+</dialog>
+<script src="app.js"></script>
+</body>
+</html>
