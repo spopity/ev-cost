@@ -16,6 +16,10 @@ CREATE TABLE IF NOT EXISTS odometer(
 CREATE TABLE IF NOT EXISTS expenses(
   id INTEGER PRIMARY KEY, ts REAL NOT NULL, category TEXT NOT NULL, amount REAL NOT NULL,
   note TEXT NOT NULL DEFAULT '', deleted INTEGER NOT NULL DEFAULT 0);
+-- What the car reported: `value` held from ts to last_ts. kind is km or soc (battery %).
+CREATE TABLE IF NOT EXISTS car(
+  id INTEGER PRIMARY KEY, kind TEXT NOT NULL, ts REAL NOT NULL, last_ts REAL NOT NULL, value REAL NOT NULL);
+CREATE INDEX IF NOT EXISTS car_kind ON car(kind, ts);
 CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT NOT NULL);
 """
 

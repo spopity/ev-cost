@@ -1,6 +1,6 @@
 # ev-cost: ID.3 charging log and cost per km
 
-Records every home charge, takes odometer readings, charges made elsewhere and other costs from a phone form, and
+Records every home charge and the car's odometer and battery level, takes charges made elsewhere and other costs from a phone form, and
 works out kWh and cost per km and per 100 km. Python standard library and SQLite only, no build step.
 
 | What | Where |
@@ -23,5 +23,10 @@ Install or update: `./install.sh`. Tests: `python3 -m unittest discover`.
 - **Per km and per 100 km** use the time between the first and last odometer reading, and the charges that started in
   it. The battery level isn't counted, so the figures settle over several charges. Monthly km assume steady driving
   between readings.
+- **Odometer and battery level** come from the car through Home Assistant, 10 to 30 minutes late but with the time the
+  car recorded them. Readings can still be typed in; one more than 50 km above a later reading from the car isn't used.
+  The list shows the car's last reading of each day for a month, the CSV all days.
+- **Battery** next to a charge is the level before and after it. It stays empty if the car didn't report it, or had
+  already driven more than 5 km.
 - **Other costs** (insurance, tyres...) are never mixed into the electricity figures.
 - Deleted entries are only hidden (`deleted=1` in the database).

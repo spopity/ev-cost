@@ -22,12 +22,17 @@ def iso(ts):
     return datetime.fromtimestamp(ts, timezone.utc).isoformat()
 
 
-def fetch(cfg, token, since, now):
-    q = urlencode({"filter_entity_id": cfg.entity, "end_time": iso(now + 60), "significant_changes_only": "0"})
+def history(cfg, token, entities, since, now):
+    """One list of states per entity, attribute changes included."""
+    q = urlencode({"filter_entity_id": ",".join(entities), "end_time": iso(now + 60), "significant_changes_only": "0"})
     req = urllib.request.Request(f"{cfg.ha_url}/api/history/period/{quote(iso(since))}?{q}",
                                  headers={"Authorization": "Bearer " + token})
     with urllib.request.urlopen(req, timeout=20) as r:
-        rows = json.load(r)
+        return json.load(r)
+
+
+def fetch(cfg, token, since, now):
+    rows = history(cfg, token, [cfg.entity], since, now)
     out = []
     for x in rows[0] if rows else []:
         m = (x.get("attributes") or {}).get("metrics")
@@ -90,6 +95,54 @@ def poll(cfg, now=None, fetcher=fetch):
         storage.put(c, "cursor", repr(cursor))
 
 
+def fetch_car(cfg, token, since, now):
+    """Car readings as (kind, seen, captured, value). They reach Home Assistant 10 to 30 minutes late, so `captured`,
+    the time the car recorded them, is the one that counts."""
+    kinds = {e: k for k, e in cfg.car.items()}
+    out = []
+    for rows in history(cfg, token, list(kinds), since, now):
+        for x in rows:
+            at = (x.get("attributes") or {}).get("data_captured_at")
+            try:
+                out.append((kinds[rows[0]["entity_id"]], datetime.fromisoformat(x["last_updated"]).timestamp(),
+                            datetime.fromisoformat(at).timestamp(), float(x["state"])))
+            except (TypeError, ValueError):   # unavailable, unknown, or no time from the car
+                continue
+    return sorted(out, key=lambda r: r[1])
+
+
+def process_car(c, kind, at, value, now):
+    """Store one reading: lengthen the last row if the value is the same, else add a row. Skips impossible ones."""
+    if at > now + 300 or not (0 < value < 1e6 if kind == "km" else 0 <= value <= 100):
+        return
+    last = c.execute("SELECT * FROM car WHERE kind=? ORDER BY id DESC LIMIT 1", (kind,)).fetchone()
+    if last:
+        if at < last["last_ts"]:
+            return
+        if value == last["value"]:
+            c.execute("UPDATE car SET last_ts=? WHERE id=?", (at, last["id"]))
+            return
+        if kind == "km" and not 0 < value - last["value"] <= 50 + (at - last["last_ts"]) / 3600 * 200:
+            log.debug("ignored odometer %g km after %g km", value, last["value"])
+            return
+    c.execute("INSERT INTO car(kind,ts,last_ts,value) VALUES(?,?,?,?)", (kind, at, at, value))
+
+
+def poll_car(cfg, now=None, fetcher=fetch_car):
+    now = now or time.time()
+    if not cfg.car:
+        return
+    with storage.connect(cfg.db_path) as c:
+        cursor = float(storage.get(c, "car_cursor", 0))
+    # A little overlap is harmless: readings seen before change nothing.
+    rows = fetcher(cfg, cfg.token(), cursor - 60 if cursor else now - cfg.first_days * 86400, now)
+    with storage.connect(cfg.db_path) as c:
+        for kind, seen, at, value in rows:
+            process_car(c, kind, at, value, now)
+            cursor = max(cursor, seen)
+        storage.put(c, "car_cursor", repr(cursor))
+
+
 class Collector(threading.Thread):
     def __init__(self, cfg):
         super().__init__(daemon=True, name="collector")
@@ -101,6 +154,7 @@ class Collector(threading.Thread):
             try:
                 poll(self.cfg)
                 self.ok_at = time.time()
+                poll_car(self.cfg)
             except urllib.error.HTTPError as e:
                 err = "Home Assistant rejected the token" if e.code in (401, 403) else f"Home Assistant error {e.code}"
             except (urllib.error.URLError, TimeoutError, ConnectionError):

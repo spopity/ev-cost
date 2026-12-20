@@ -8,6 +8,7 @@ import urllib.error
 import urllib.request
 from datetime import datetime
 from types import SimpleNamespace
+from unittest import mock
 
 from evcost import collector, report, storage
 from evcost.config import Config
@@ -90,6 +91,64 @@ class ReportTest(unittest.TestCase):
         self.assertEqual(report.stats(ch, odo, [], 50, 1000)["km"], 100)
 
 
+class CarTest(Base):
+    def car(self, *rows):
+        self.cfg.car = {"km": "a", "soc": "b"}
+        collector.poll_car(self.cfg, T + 1e6, lambda *a: [(k, T + at, T + at, v) for k, at, v in rows])
+
+    def build(self):
+        with storage.connect(self.cfg.db_path) as c:
+            return report.build(c, self.cfg.tz, T + 1e6)
+
+    def manual(self, ts, km):
+        with storage.connect(self.cfg.db_path) as c:
+            c.execute("INSERT INTO odometer(ts,km) VALUES(?,?)", (T + ts, km))
+
+    def test_bad_and_repeated_readings(self):
+        for _ in range(2):
+            self.car(("km", 0, 1000), ("km", 600, 1000), ("km", 900, 990), ("km", 1000, 65535), ("km", 1200, 1010),
+                     ("km", 300, 1005), ("km", 2e6, 1011), ("soc", 0, 101))
+        with storage.connect(self.cfg.db_path) as c:
+            rows = [tuple(r) for r in c.execute("SELECT kind,ts,last_ts,value FROM car")]
+        self.assertEqual(rows, [("km", T, T + 600, 1000), ("km", T + 1200, T + 1200, 1010)])
+
+    def test_fetch_uses_the_time_from_the_car(self):
+        self.cfg.car = {"km": "a"}
+        row = {"entity_id": "a", "state": "12", "last_updated": "2026-12-20T14:29:48+00:00",
+               "attributes": {"data_captured_at": "2026-12-20T14:14:08+00:00"}}
+        with mock.patch.object(collector, "history", return_value=[[row, {**row, "state": "unavailable"},
+                                                                    {**row, "attributes": {}}]]):
+            ((kind, seen, at, v),) = collector.fetch_car(self.cfg, "t", 0, 0)
+        self.assertEqual((kind, seen - at, v), ("km", 940, 12))
+
+    def test_odometer_merge(self):
+        self.manual(-1000, 900)
+        self.manual(-500, 5000)
+        self.manual(700, 1003)
+        self.car(("km", 0, 1000), ("km", 800, 1001), ("km", 4600, 1100))
+        d = self.build()
+        self.assertEqual(d["total"]["km"], 200)
+        self.assertEqual([x["km"] for x in d["odometer"] if x.get("ignored")], [5000])
+        self.assertEqual(d["car"]["km"], {"ts": T + 4600, "value": 1100})
+
+    def test_battery_around_charge(self):
+        self.car(("km", 0, 1000), ("soc", 0, 40), ("soc", 900, 41), ("soc", 2000, 70), ("soc", 3100, 80),
+                 ("km", 3200, 1000), ("km", 9000, 1060), ("soc", 9000, 60))
+        self.feed(s(3000, "charging", 20, 2000))
+        x = self.build()["charges"][0]
+        self.assertEqual((x["soc_start"], x["soc_end"]), (41, None))
+        self.feed(s(3060, "plugged_in", 20, 2000))
+        x = self.build()["charges"][0]
+        self.assertEqual((x["soc_start"], x["soc_end"]), (41, 80))
+
+    def test_battery_unknown_after_driving(self):
+        self.feed(s(3000, "plugged_in", 20, 2000))
+        self.manual(3500, 1000)
+        self.car(("km", 9000, 1060), ("soc", 9000, 60))
+        x = self.build()["charges"][0]
+        self.assertEqual((x["soc_start"], x["soc_end"]), (None, None))
+
+
 class WebTest(Base):
     def setUp(self):
         super().setUp()
@@ -122,6 +181,15 @@ class WebTest(Base):
         self.assertEqual(len(json.loads(self.call("/api/state")[1])["charges"]), 1)
         for k in ("odometer", "expenses", "months"):
             self.assertEqual(self.call("/export.csv?kind=" + k)[0], 200)
+
+    def test_odometer_against_car(self):
+        ts = datetime(2026, 12, 1, 10, tzinfo=self.cfg.tz).timestamp()
+        with storage.connect(self.cfg.db_path) as c:
+            c.execute("INSERT INTO car(kind,ts,last_ts,value) VALUES('km',?,?,1000)", (ts, ts))
+        post = lambda t, km: self.call("/api/odometer/save", {"ts": t, "km": km})  # noqa: E731
+        self.assertIn("lower", post("2026-12-01T11:00", 900)[1])
+        self.assertIn("higher", post("2026-12-01T09:00", 1100)[1])
+        self.assertEqual(post("2026-12-01T11:00", 1010)[0], 200)
 
     def test_refused(self):
         self.assertEqual(self.call("/api/odometer/save", {"ts": "2026-12-01T10:00", "km": 1}, "text/plain")[0], 415)

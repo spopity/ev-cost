@@ -4,6 +4,9 @@
 [homeassistant]
 url = "http://192.168.69.131"
 charger_entity = "sensor.front_gate_de_ev_charger_status"
+# The car's own odometer and battery level (optional, from the VAG EU Data Act integration)
+car_odometer_entity = "sensor.front_gate_id_3_pro_mileage"
+car_battery_entity = "sensor.front_gate_id_3_pro_battery"
 poll_interval_s = 60
 first_import_days = 9            # how far back the first run looks (HA keeps about 10 days)
 

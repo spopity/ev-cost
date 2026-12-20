@@ -82,6 +82,13 @@ def save(c, cfg, kind, d):
             raise Bad(f"Odometer is lower than the earlier reading ({lo['km']:g} km)")
         if hi and v["km"] > hi["km"]:
             raise Bad(f"Odometer is higher than the later reading ({hi['km']:g} km)")
+        q = "SELECT value FROM car WHERE kind='km' AND "
+        lo = c.execute(q + "ts<=? ORDER BY id DESC LIMIT 1", (v["ts"],)).fetchone()
+        hi = c.execute(q + "last_ts>=? ORDER BY id LIMIT 1", (v["ts"],)).fetchone()
+        if lo and v["km"] < lo["value"] - 1:
+            raise Bad(f"Odometer is lower than the car reported by then ({lo['value']:g} km)")
+        if hi and v["km"] > hi["value"] + report.SLACK_KM:
+            raise Bad(f"Odometer is higher than the car reported later ({hi['value']:g} km)")
     else:
         v = {"ts": when(d, cfg.tz), "category": text(d, "category") or "Other",
              "amount": number(d, "amount", "Amount", hi=100000), "note": text(d, "note")}
@@ -97,11 +104,11 @@ def export(data, kind, tz):
     r = lambda v, n=2: "" if v is None else round(v, n)  # noqa: E731
     safe = lambda s: "'" + s if s[:1] in ("=", "+", "-", "@") else s  # noqa: E731  (no formulas in Excel)
     if kind == "charges":
-        return (["start", "end", "where", "place", "kwh", "cost", "note"],
+        return (["start", "end", "where", "place", "kwh", "cost", "note", "battery_start", "battery_end"],
                 [[local(x["start"]), local(x["end"]), x["kind"], safe(x["place"]), r(x["kwh"]), r(x["cost"]),
-                  safe(x["note"])] for x in data["charges"]])
+                  safe(x["note"]), r(x["soc_start"], 0), r(x["soc_end"], 0)] for x in data["charges"]])
     if kind == "odometer":
-        return ["date", "km", "note"], [[local(x["ts"]), x["km"], safe(x["note"])] for x in data["odometer"]]
+        return ["date", "km", "note", "source"], [[local(x["ts"]), x["km"], safe(x["note"]), x["source"]] for x in data["odometer"]]
     if kind == "expenses":
         return (["date", "category", "amount", "note"],
                 [[local(x["ts"]), safe(x["category"]), r(x["amount"]), safe(x["note"])] for x in data["expenses"]])

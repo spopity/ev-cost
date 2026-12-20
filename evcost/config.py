@@ -19,6 +19,8 @@ class Config:
         ha, t, w, g = (d.get(k, {}) for k in ("homeassistant", "tariff", "web", "general"))
         self.ha_url = ha["url"].rstrip("/")
         self.entity = ha["charger_entity"]
+        # Optional: the car's own odometer and battery level, as {kind: entity}
+        self.car = {k: ha[n] for k, n in (("km", "car_odometer_entity"), ("soc", "car_battery_entity")) if ha.get(n)}
         self.poll_s = max(10, float(ha.get("poll_interval_s", 60)))
         self.first_days = float(ha.get("first_import_days", 9))
         self.token_file = token_file
