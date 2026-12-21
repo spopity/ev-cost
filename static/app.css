@@ -45,7 +45,7 @@ input,select { display:block; width:100%; margin-top:4px; padding:10px; font:inh
 .seg button[aria-pressed="true"] { color:var(--km); background:color-mix(in srgb,var(--km) 14%,var(--surface)); font-weight:600; }
 .chart { position:relative; } .kmchart svg { display:block; width:100%; height:220px; overflow:visible; font-size:12px; font-variant-numeric:tabular-nums; }
 .kmchart .grid { stroke:var(--line); } .kmchart text { fill:var(--muted); } .kmchart .val { fill:var(--text); font-weight:600; }
-.kmchart .bar { fill:var(--km); } .kmchart .hit { fill:transparent; cursor:default; } .kmchart .hit:hover + .bar, .kmchart .hit:focus + .bar { fill:#ddd6fe; } .kmchart .hit:focus { outline:none; }
+.kmchart .bar, .kmchart .val, .kmchart .lbl { pointer-events:none; } .kmchart .bar { fill:var(--km); } .kmchart .hit { fill:transparent; cursor:default; } .kmchart .hit:hover + .bar, .kmchart .hit:focus + .bar { fill:#ddd6fe; } .kmchart .hit:focus { outline:none; }
 .kmchart .hit:hover ~ .lbl { fill:var(--text); }
 .tip { position:absolute; pointer-events:none; background:var(--field); border:1px solid var(--line); border-radius:8px; padding:6px 10px; font-size:13px; white-space:nowrap; box-shadow:0 8px 20px -8px #000; }
 .tip b { color:var(--km); }
