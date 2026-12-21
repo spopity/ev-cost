@@ -141,6 +141,36 @@ class CarTest(Base):
         x = self.build()["charges"][0]
         self.assertEqual((x["soc_start"], x["soc_end"]), (41, 80))
 
+    def test_cost_per_km_with_battery(self):
+        self.car(("km", 0, 1000), ("soc", 0, 80), ("km", 3600, 1100), ("soc", 3600, 60), ("km", 7100, 1100),
+                 ("soc", 7100, 90), ("km", 20000, 1150), ("soc", 20000, 80))
+        self.feed(s(7000, "plugged_in", 20, 3000))
+        with storage.connect(self.cfg.db_path) as c:
+            d = report.build(c, self.cfg.tz, T + 1e6, 0.3)
+        self.assertAlmostEqual(d["kwh_per_pct"], 20 / 30)
+        self.assertEqual(d["kwh_per_pct_from"], 1)
+        t = d["total"]
+        self.assertTrue(t["battery"])
+        self.assertAlmostEqual(t["kwh_100"], 20 / 150 * 100)
+        self.assertAlmostEqual(t["cost_100"], 4 / 150 * 100)
+
+    def test_cost_per_km_before_a_measured_charge(self):
+        self.car(("km", 0, 1000), ("soc", 0, 80), ("km", 9000, 1100), ("soc", 9000, 60), ("km", 9900, 1110),
+                 ("soc", 9900, 59))
+        with storage.connect(self.cfg.db_path) as c:
+            t = report.build(c, self.cfg.tz, T + 1e6, 0.3)["total"]
+            short = report.build(c, self.cfg.tz, T + 1e6, None)
+        per = 54.4 / 100 / 0.88
+        self.assertAlmostEqual(t["kwh_100"], 21 * per / 110 * 100)
+        self.assertAlmostEqual(t["cost_100"], 21 * per * 0.3 / 110 * 100)
+        self.assertIsNone(short["total"]["cost_100"])
+
+    def test_no_battery_figure_for_a_short_drive(self):
+        self.car(("km", 0, 1000), ("soc", 0, 80), ("km", 9000, 1030), ("soc", 9000, 70))
+        with storage.connect(self.cfg.db_path) as c:
+            t = report.build(c, self.cfg.tz, T + 1e6, 0.3)["total"]
+        self.assertEqual((t["kwh_100"], t.get("battery")), (None, None))
+
     def test_battery_unknown_after_driving(self):
         self.feed(s(3000, "plugged_in", 20, 2000))
         self.manual(3500, 1000)

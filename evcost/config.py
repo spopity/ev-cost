@@ -31,6 +31,9 @@ class Config:
             days = {DAYS.index(x.lower()[:3]) for x in p.get("days", DAYS)}
             self.periods.append((str(p.get("name", "")), float(p["price_per_kwh"]), days,
                                  _minutes(p["start"]), _minutes(p["end"])))
+        car = d.get("car", {})
+        self.battery_kwh = float(car.get("battery_kwh", 54.4))
+        self.efficiency = float(car.get("charging_efficiency", 0.88))
         self.host, self.port = w.get("host", "0.0.0.0"), int(w.get("port", 8090))
         self.tz = ZoneInfo(g.get("timezone", "Europe/Bratislava"))
         self.currency, self.locale = g.get("currency", "EUR"), g.get("locale", "sk-SK")

@@ -20,9 +20,12 @@ Install or update: `./install.sh`. Tests: `python3 -m unittest discover`.
 - **kWh** is measured at the charger, so it includes charging losses and is higher than what the car shows.
 - **Cost** is fixed when the energy is charged; a new price in the config doesn't change old charges. A home charge's
   cost can be corrected by hand.
-- **Per km and per 100 km** use the time between the first and last odometer reading, and the charges that started in
-  it. The battery level isn't counted, so the figures settle over several charges. Monthly km assume steady driving
-  between readings.
+- **Per km and per 100 km** count the energy charged plus the change in battery level, between the first and last time
+  the car reported both its odometer and battery level (at least 50 km apart). Battery % become kWh at the charger
+  using home charges where the car reported the level before and after (a rise of 10 % or more); until there is one,
+  `battery_kwh` and `charging_efficiency` in the config. Battery energy is priced at the average price of all charges.
+  Periods without battery levels fall back to the charges between the first and last odometer reading, which settles
+  only over many charges. Monthly km assume steady driving between readings.
 - **Odometer and battery level** come from the car through Home Assistant, 10 to 30 minutes late but with the time the
   car recorded them. Readings can still be typed in; one more than 50 km above a later reading from the car isn't used.
   The list shows the car's last reading of each day for a month, the CSV all days.

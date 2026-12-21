@@ -45,9 +45,12 @@ function render() {
     [num(t.kwh_100), "kWh per 100 km"], [num(t.km, 0), "km measured"], [num(t.kwh), "kWh charged"], [eur(t.cost), "electricity cost"]];
   if (t.other > 0) tiles.push([eur(t.all_cost_100), "all costs per 100 km"], [eur(t.other), "other costs"]);
   $("tiles").replaceChildren(...tiles.map(([v, l]) => { const d = el("div", null, "tile"); d.append(el("b", v), el("span", l)); return d; }));
-  $("hint").textContent = t.cost_100 == null
-    ? "Costs per km appear once there are two odometer readings with a charge between them."
-    : "Costs per km cover the time between the first and last odometer reading. The battery level isn't counted, so they get more accurate with every charge.";
+  $("hint").textContent = t.battery
+    ? `Costs per km include the change in battery level: 1 % ≈ ${num(S.kwh_per_pct, 2)} kWh at the charger, ${S.kwh_per_pct_from
+      ? `measured over ${S.kwh_per_pct_from} home charge${S.kwh_per_pct_from > 1 ? "s" : ""}` : "estimated until a home charge measures it"}.`
+    : t.cost_100 == null
+    ? "Costs per km appear once the car has reported its battery level at two times at least 50 km apart, or when there are two odometer readings with a charge between them."
+    : "Costs per km cover the time between the first and last odometer reading. There are no battery levels for this time, so they get more accurate with every charge.";
 
   const period = (first) => [first, ["kWh", (r) => num(r.kwh), "n"], ["Electricity", (r) => eur(r.cost), "n"], ["km", (r) => num(r.km, 0), "n"],
     ["€/100 km", (r) => eur(r.cost_100), "n"], ["kWh/100 km", (r) => num(r.kwh_100), "n"], ["Charges", (r) => r.charges, "n"], ["Other costs", (r) => eur(r.other), "n"]];

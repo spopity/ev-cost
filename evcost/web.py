@@ -167,7 +167,7 @@ def make_server(cfg, collector):
                 return self.send(404, json.dumps({"error": "not found"}))
             now = time.time()
             with storage.connect(cfg.db_path) as c:
-                data = report.build(c, cfg.tz, now)
+                data = report.build(c, cfg.tz, now, cfg.price_at(now), cfg.battery_kwh, cfg.efficiency)
                 live = json.loads(storage.get(c, "live", "null"))
             if url.path == "/export.csv":
                 kind = parse_qs(url.query).get("kind", ["charges"])[-1]
