@@ -129,7 +129,7 @@ function drawKm() {
       const bx = box.getBoundingClientRect(), sec = box.parentElement.getBoundingClientRect(), sx = bx.width / W;
       const left = bx.left - sec.left + cx * sx, tw = tip.offsetWidth;
       tip.style.left = `${Math.min(Math.max(left - tw / 2, 4), sec.width - tw - 4)}px`;
-      tip.style.top = `${bx.top - sec.top + (top - 8) * (bx.height / H) - tip.offsetHeight}px`;
+      tip.style.top = `${Math.max(bx.top - sec.top, bx.top - sec.top + (top - 8) * (bx.height / H) - tip.offsetHeight)}px`;   // never over the heading
     };
     hit.addEventListener("pointerenter", show); hit.addEventListener("focus", show);
     hit.addEventListener("pointerleave", () => { tip.hidden = true; }); hit.addEventListener("blur", () => { tip.hidden = true; });
