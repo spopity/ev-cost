@@ -199,9 +199,11 @@ async function load() {
   try {
     const r = await fetch("api/state", { cache: "no-store" });
     if (!r.ok) throw new Error(`error ${r.status}`);
+    const first = !S;
     S = await r.json();
     $("error").hidden = true;
     render();
+    if (first && location.hash.length > 1) document.getElementById(location.hash.slice(1))?.scrollIntoView();   // the tiles above load late
   } catch (e) { $("error").textContent = `Can't load the report (${e.message})`; $("error").hidden = false; }
 }
 
