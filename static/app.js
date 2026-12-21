@@ -48,10 +48,11 @@ function render() {
     [num(t.kwh_100), "kWh per 100 km", "energy"], [num(t.km, 0), "km measured", "km"], [num(t.kwh), "kWh charged", "energy"], [eur(t.cost), "electricity cost", "cost"]];
   if (t.other > 0) tiles.push([eur(t.all_cost_100), "all costs per 100 km", "other"], [eur(t.other), "other costs", "other"]);
   const tile = ([v, l, hue, note]) => { const d = el("div", null, `tile ${hue}${v.startsWith("–") ? " none" : ""}`); d.append(el("b", v), el("span", l)); if (note) d.append(el("small", note)); return d; };
-  $("tiles").replaceChildren(...tiles.map(tile));
   const wk = S.weeks[0] || {}, mo = S.months[0] || {};
-  $("periods").replaceChildren(...[[num(wk.km, 0), "km this week", "km"], [eur(wk.drive_cost), "cost of km this week", "cost"],
-    [num(mo.km, 0), "km this month", "km"], [eur(mo.drive_cost), "cost of km this month", "cost"]].map(tile));
+  tiles.push([num(wk.km, 0), "km this week", "km"], [eur(wk.drive_cost), "cost of km this week", "cost"],
+    [num(mo.km, 0), "km this month", "km"], [eur(mo.drive_cost), "cost of km this month", "cost"]);
+  $("tiles").style.setProperty("--cols", Math.ceil(tiles.length / 2));   // two rows on a wide screen
+  $("tiles").replaceChildren(...tiles.map(tile));
   $("hint").textContent = t.battery
     ? `Costs per km include the change in battery level: 1 % ≈ ${num(S.kwh_per_pct, 2)} kWh at the charger, ${S.kwh_per_pct_from
       ? `measured over ${S.kwh_per_pct_from} home charge${S.kwh_per_pct_from > 1 ? "s" : ""}` : "estimated until a home charge measures it"}.`
