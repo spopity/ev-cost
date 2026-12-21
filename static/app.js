@@ -42,10 +42,11 @@ function render() {
   $("status").className = "muted " + (S.ha_error || live?.status === "fault" ? "bad" : live?.status === "charging" ? "on" : ["plugged_in", "charged", "paused", "waiting"].includes(live?.status) ? "ready" : "");
   const car = S.car, at = Math.max(car.km?.ts ?? 0, car.soc?.ts ?? 0);
   $("car").textContent = at ? `Car: ${[car.soc && `battery ${num(car.soc.value, 0)} %`, car.km && `${num(car.km.value, 0)} km`].filter(Boolean).join(", ")} · ${date(at)}` : "";
-  const tiles = [[eur(t.cost_100), "electricity per 100 km", "cost"], [eur(t.cost_100 == null ? null : t.cost_100 / 100, 3), "electricity per km", "cost"],
+  const tiles = [[t.cost_100 == null ? "– €" : eur(t.cost_100), "charging cost per 100 km", "cost main", t.cost_100 == null ? "Appears after about 50 km of driving with battery readings" : ""],
+    [t.cost_100 == null ? "– €" : eur(t.cost_100 / 100, 3), "charging cost per km", "cost"],
     [num(t.kwh_100), "kWh per 100 km", "energy"], [num(t.km, 0), "km measured", "km"], [num(t.kwh), "kWh charged", "energy"], [eur(t.cost), "electricity cost", "cost"]];
   if (t.other > 0) tiles.push([eur(t.all_cost_100), "all costs per 100 km", "other"], [eur(t.other), "other costs", "other"]);
-  $("tiles").replaceChildren(...tiles.map(([v, l, hue]) => { const d = el("div", null, `tile ${hue}${v === "–" ? " none" : ""}`); d.append(el("b", v), el("span", l)); return d; }));
+  $("tiles").replaceChildren(...tiles.map(([v, l, hue, note]) => { const d = el("div", null, `tile ${hue}${v.startsWith("–") ? " none" : ""}`); d.append(el("b", v), el("span", l)); if (note) d.append(el("small", note)); return d; }));
   $("hint").textContent = t.battery
     ? `Costs per km include the change in battery level: 1 % ≈ ${num(S.kwh_per_pct, 2)} kWh at the charger, ${S.kwh_per_pct_from
       ? `measured over ${S.kwh_per_pct_from} home charge${S.kwh_per_pct_from > 1 ? "s" : ""}` : "estimated until a home charge measures it"}.`
