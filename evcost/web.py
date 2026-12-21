@@ -112,10 +112,12 @@ def export(data, kind, tz):
     if kind == "expenses":
         return (["date", "category", "amount", "note"],
                 [[local(x["ts"]), safe(x["category"]), r(x["amount"]), safe(x["note"])] for x in data["expenses"]])
-    if kind == "months":
-        return (["month", "charges", "kwh", "electricity", "other_costs", "km", "kwh_per_100km", "electricity_per_100km"],
-                [[x["month"], x["charges"], r(x["kwh"]), r(x["cost"]), r(x["other"]), r(x["km"], 0), r(x["kwh_100"]),
-                  r(x["cost_100"])] for x in data["months"]])
+    if kind in ("months", "weeks"):
+        first = kind[:-1]
+        return ([first, "charges", "kwh", "electricity", "other_costs", "km", "kwh_per_100km", "electricity_per_100km",
+                 "km_cost"],
+                [[x[first], x["charges"], r(x["kwh"]), r(x["cost"]), r(x["other"]), r(x["km"], 0), r(x["kwh_100"]),
+                  r(x["cost_100"]), r(x["drive_cost"])] for x in data[kind]])
     raise Bad("unknown export")
 
 

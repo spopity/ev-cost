@@ -46,6 +46,9 @@ function render() {
     [t.cost_100 == null ? "– €" : eur(t.cost_100 / 100, 3), "charging cost per km", "cost"],
     [num(t.kwh_100), "kWh per 100 km", "energy"], [num(t.km, 0), "km measured", "km"], [num(t.kwh), "kWh charged", "energy"], [eur(t.cost), "electricity cost", "cost"]];
   if (t.other > 0) tiles.push([eur(t.all_cost_100), "all costs per 100 km", "other"], [eur(t.other), "other costs", "other"]);
+  const wk = S.weeks[0] || {}, mo = S.months[0] || {};
+  tiles.push([num(wk.km, 0), "km this week", "km"], [eur(wk.drive_cost), "cost of km this week", "cost"],
+    [num(mo.km, 0), "km this month", "km"], [eur(mo.drive_cost), "cost of km this month", "cost"]);
   $("tiles").replaceChildren(...tiles.map(([v, l, hue, note]) => { const d = el("div", null, `tile ${hue}${v.startsWith("–") ? " none" : ""}`); d.append(el("b", v), el("span", l)); if (note) d.append(el("small", note)); return d; }));
   $("hint").textContent = t.battery
     ? `Costs per km include the change in battery level: 1 % ≈ ${num(S.kwh_per_pct, 2)} kWh at the charger, ${S.kwh_per_pct_from
@@ -53,9 +56,12 @@ function render() {
     : t.cost_100 == null
     ? "Costs per km appear once the car has reported its battery level at two times at least 50 km apart, or when there are two odometer readings with a charge between them."
     : "Costs per km cover the time between the first and last odometer reading. There are no battery levels for this time, so they get more accurate with every charge.";
+  $("hint").textContent += " Cost of km = km driven × the electricity cost per km, so a week without a charge still shows what its driving cost.";
 
   const period = (first) => [first, ["kWh", (r) => num(r.kwh), "n energy"], ["Electricity", (r) => eur(r.cost), "n cost"], ["km", (r) => num(r.km, 0), "n km"],
-    ["€/100 km", (r) => eur(r.cost_100), "n cost"], ["kWh/100 km", (r) => num(r.kwh_100), "n energy"], ["Charges", (r) => r.charges, "n"], ["Other costs", (r) => eur(r.other), "n other"]];
+    ["Cost of km", (r) => eur(r.drive_cost), "n cost"], ["€/100 km", (r) => eur(r.cost_100), "n cost"], ["kWh/100 km", (r) => num(r.kwh_100), "n energy"], ["Charges", (r) => r.charges, "n"], ["Other costs", (r) => eur(r.other), "n other"]];
+  const span = (r) => `${new Intl.DateTimeFormat(S.locale, { timeZone: "UTC", day: "numeric", month: "short" }).formatRange(new Date(r.from), new Date(r.to))}`;
+  table("weeks", period(["Week", span]), S.weeks.slice(0, 12), "Nothing yet");
   table("months", period(["Month", (r) => r.month]), S.months, "Nothing yet");
   table("years", period(["Year", (r) => r.year]), S.years, "Nothing yet");
   table("charges", [["Start", (r) => date(r.start)], ["kWh", (r) => num(r.kwh), "n energy"], ["Cost", (r) => eur(r.cost), "n cost"],

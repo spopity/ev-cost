@@ -154,6 +154,21 @@ class CarTest(Base):
         self.assertAlmostEqual(t["kwh_100"], 20 / 150 * 100)
         self.assertAlmostEqual(t["cost_100"], 4 / 150 * 100)
 
+    def test_weeks_and_cost_of_km(self):
+        self.car(("km", 0, 1000), ("soc", 0, 80), ("km", 3600, 1100), ("soc", 3600, 60), ("km", 7100, 1100),
+                 ("soc", 7100, 90), ("km", 9 * 86400, 1150), ("soc", 9 * 86400, 80))
+        self.feed(s(7000, "plugged_in", 20, 3000))
+        with storage.connect(self.cfg.db_path) as c:
+            d = report.build(c, self.cfg.tz, T + 1e6, 0.3)
+        weeks, t = d["weeks"], d["total"]
+        self.assertGreaterEqual(len(weeks), 2)
+        self.assertTrue(all(datetime.fromisoformat(w["from"]).weekday() == 0 for w in weeks))
+        self.assertAlmostEqual(sum(w["km"] or 0 for w in weeks), t["km"])
+        self.assertAlmostEqual(sum(m["km"] or 0 for m in d["months"]), t["km"])
+        per_km = t["cost_100"] / 100
+        for r in weeks + d["months"] + [t]:
+            self.assertAlmostEqual(r["drive_cost"], r["km"] * per_km) if r["km"] is not None else self.assertIsNone(r["drive_cost"])
+
     def test_cost_per_km_before_a_measured_charge(self):
         self.car(("km", 0, 1000), ("soc", 0, 80), ("km", 9000, 1100), ("soc", 9000, 60), ("km", 9900, 1110),
                  ("soc", 9900, 59))

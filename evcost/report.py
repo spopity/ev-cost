@@ -9,7 +9,7 @@ falls back to the charges between the first and last odometer reading, which get
 Odometer readings come from the car and from the form; both are merged into one line of points.
 """
 from bisect import bisect_left
-from datetime import datetime
+from datetime import datetime, time, timedelta
 
 SLACK_KM = 50    # the car's reading can be a drive behind its time, so small differences with the form are normal
 MIN_KM = 50      # fewer km and a 1 % rounding of the battery level would swing the result too much
@@ -118,6 +118,12 @@ def stats(charges, odo, expenses, t0, t1, ctx=None):
     return r
 
 
+def drive_cost(km, cost_100):
+    """What the km driven cost in electricity at the overall cost per km. Charges come in lumps (a week with no charge
+    would cost nothing), so this spreads them over the km instead."""
+    return None if km is None or cost_100 is None else km * cost_100 / 100
+
+
 def rows(c, table, order):
     return [dict(r) for r in c.execute(f"SELECT * FROM {table} WHERE deleted=0 ORDER BY {order}")]
 
@@ -149,7 +155,18 @@ def build(c, tz, now, price=None, battery_kwh=54.4, efficiency=0.88):
         months.append({"month": f"{y}-{m:02d}", **stats(charges, odo, exp, month(y, m), month(ny, nm), ctx)})
         years[y] = {"year": y, **stats(charges, odo, exp, month(y, 1), month(y + 1, 1), ctx)}
         y, m = ny, nm
-    return {"total": stats(charges, odo, exp, float("-inf"), float("inf"), ctx),
+    weeks, day = [], datetime.fromtimestamp(first, tz).date()
+    day -= timedelta(days=day.weekday())   # weeks start on Monday
+    while day <= end.date():
+        nxt = day + timedelta(days=7)
+        t0, t1 = (datetime.combine(d, time(), tz).timestamp() for d in (day, nxt))
+        weeks.append({"week": f"{day.isocalendar()[0]}-W{day.isocalendar()[1]:02d}", "from": day.isoformat(),
+                      "to": (nxt - timedelta(days=1)).isoformat(), **stats(charges, odo, exp, t0, t1, ctx)})
+        day = nxt
+    total = stats(charges, odo, exp, float("-inf"), float("inf"), ctx)
+    for r in [total] + months + weeks + list(years.values()):
+        r["drive_cost"] = drive_cost(r["km"], total["cost_100"])
+    return {"total": total, "weeks": weeks[::-1],
             "kwh_per_pct": per_pct, "kwh_per_pct_from": measured, "months": months[::-1],
             "years": list(years.values())[::-1], "charges": charges[::-1], "odometer": listed[::-1],
             "expenses": exp[::-1], "car": latest}
