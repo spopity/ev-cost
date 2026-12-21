@@ -30,6 +30,7 @@ function table(id, cols, rows, empty) {
 
 const edit = (kind) => ["", (r) => { const b = el("button", "Edit"); b.onclick = () => openForm(kind, r); return b; }, "n"];
 
+const span = (r) => new Intl.DateTimeFormat(S.locale, { timeZone: "UTC", day: "numeric", month: "short" }).formatRange(new Date(r.from), new Date(r.to));
 const pct = (v) => v == null ? "" : `${num(v, 0)} %`;
 const battery = (r) => r.soc_start == null && r.soc_end == null ? "–" : r.soc_end == null ? pct(r.soc_start) : `${pct(r.soc_start) || "?"} → ${pct(r.soc_end)}`;
 
@@ -61,8 +62,8 @@ function render() {
 
   const period = (first) => [first, ["kWh", (r) => num(r.kwh), "n energy"], ["Electricity", (r) => eur(r.cost), "n cost"], ["km", (r) => num(r.km, 0), "n km"],
     ["Cost of km", (r) => eur(r.drive_cost), "n cost"], ["€/100 km", (r) => eur(r.cost_100), "n cost"], ["kWh/100 km", (r) => num(r.kwh_100), "n energy"], ["Charges", (r) => r.charges, "n"], ["Other costs", (r) => eur(r.other), "n other"]];
-  const span = (r) => `${new Intl.DateTimeFormat(S.locale, { timeZone: "UTC", day: "numeric", month: "short" }).formatRange(new Date(r.from), new Date(r.to))}`;
   table("weeks", period(["Week", span]), S.weeks.slice(0, 12), "Nothing yet");
+  drawKm();
   table("months", period(["Month", (r) => r.month]), S.months, "Nothing yet");
   table("years", period(["Year", (r) => r.year]), S.years, "Nothing yet");
   table("charges", [["Start", (r) => date(r.start)], ["kWh", (r) => num(r.kwh), "n energy"], ["Cost", (r) => eur(r.cost), "n cost"],
@@ -75,6 +76,75 @@ function render() {
   table("expenses", [["Date", (r) => date(r.ts, false)], ["Type", (r) => r.category], ["Amount", (r) => eur(r.amount), "n other"], ["Note", (r) => r.note, "wrap"], edit("expense")],
     S.expenses, "Insurance, servicing, tyres… Kept apart from the electricity cost");
 }
+
+// Km driven per week, month or year: one series, so one colour and no legend; the tables below hold the same numbers.
+let kmSpan = "weeks";
+const SVG = "http://www.w3.org/2000/svg";
+function svg(tag, attrs, text) {
+  const e = document.createElementNS(SVG, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text != null) e.textContent = text;
+  return e;
+}
+function niceMax(v) {
+  if (!(v > 0)) return 10;
+  const p = 10 ** Math.floor(Math.log10(v)), f = v / p;
+  return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p;
+}
+function drawKm() {
+  const box = $("kmchart"), tip = $("tip");
+  const fmtDay = (iso) => new Intl.DateTimeFormat(S.locale, { timeZone: "UTC", day: "numeric", month: "numeric" }).format(new Date(iso));
+  const fmtMonth = (ym, long) => new Intl.DateTimeFormat(S.locale, { timeZone: "UTC", month: long ? "long" : "short", ...(long ? { year: "numeric" } : {}) }).format(new Date(ym + "-01"));
+  const rows = { weeks: S.weeks.slice(0, 12), months: S.months.slice(0, 12), years: S.years }[kmSpan].slice().reverse();
+  const label = { weeks: (r) => fmtDay(r.from), months: (r) => fmtMonth(r.month), years: (r) => String(r.year) }[kmSpan];
+  const title = { weeks: (r) => span(r), months: (r) => fmtMonth(r.month, true), years: (r) => String(r.year) }[kmSpan];
+  tip.hidden = true;
+  if (!rows.length) return box.replaceChildren(el("p", "Nothing yet", "muted"));
+  const W = Math.max(280, box.clientWidth), H = 220, L = 40, R = 8, T = 18, B = 24, ph = H - T - B;
+  const max = niceMax(Math.max(...rows.map((r) => r.km || 0)));
+  const slot = (W - L - R) / Math.max(rows.length, 6), bw = Math.min(24, slot * 0.6);
+  const y = (v) => T + ph - v / max * ph;
+  const g = svg("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `Km driven per ${kmSpan.slice(0, -1)}` });
+  for (let i = 0; i <= 4; i++) {
+    const v = max * i / 4;
+    g.append(svg("line", { class: "grid", x1: L, x2: W - R, y1: y(v), y2: y(v) }), svg("text", { x: L - 6, y: y(v) + 4, "text-anchor": "end" }, num(v, 0)));
+  }
+  const every = Math.ceil(rows.length / Math.floor((W - L - R) / 44));
+  rows.forEach((r, i) => {
+    const cx = L + slot * (i + 0.5), km = r.km || 0, h = km / max * ph, top = T + ph - h;
+    const grp = svg("g", {});
+    const hit = svg("rect", { class: "hit", x: cx - slot / 2, y: T, width: slot, height: ph + B, tabindex: 0,
+      "aria-label": `${title(r)}: ${r.km == null ? "no reading" : num(r.km, 0) + " km"}` });
+    const rad = Math.min(4, h, bw / 2);
+    const bar = svg("path", { class: "bar", d: h <= 0 ? "" : `M${cx - bw / 2},${T + ph}V${top + rad}q0,-${rad} ${rad},-${rad}H${cx + bw / 2 - rad}q${rad},0 ${rad},${rad}V${T + ph}Z` });
+    grp.append(hit, bar);
+    if (i % every === (rows.length - 1) % every) grp.append(svg("text", { class: "lbl", x: cx, y: H - 6, "text-anchor": "middle" }, label(r)));
+    if (i === rows.length - 1 && r.km != null) grp.append(svg("text", { class: "val", x: cx, y: top - 6, "text-anchor": "middle" }, num(r.km, 0)));
+    const show = () => {
+      const line = el("div");
+      tip.replaceChildren(el("div", title(r)), line);
+      line.append(el("b", r.km == null ? "no reading" : `${num(r.km, 0)} km`), r.drive_cost == null ? "" : ` · ${eur(r.drive_cost)}`);
+      tip.hidden = false;
+      const bx = box.getBoundingClientRect(), sec = box.parentElement.getBoundingClientRect(), sx = bx.width / W;
+      const left = bx.left - sec.left + cx * sx, tw = tip.offsetWidth;
+      tip.style.left = `${Math.min(Math.max(left - tw / 2, 4), sec.width - tw - 4)}px`;
+      tip.style.top = `${bx.top - sec.top + (top - 8) * (bx.height / H) - tip.offsetHeight}px`;
+    };
+    hit.addEventListener("pointerenter", show); hit.addEventListener("focus", show);
+    hit.addEventListener("pointerleave", () => { tip.hidden = true; }); hit.addEventListener("blur", () => { tip.hidden = true; });
+    g.append(grp);
+  });
+  box.replaceChildren(g);
+}
+document.querySelectorAll("[data-span]").forEach((b) => {
+  b.onclick = () => {
+    kmSpan = b.dataset.span;
+    document.querySelectorAll("[data-span]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    if (S) drawKm();
+  };
+});
+let resizeTimer;
+window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => S && drawKm(), 150); });
 
 // [name, label, type or options]
 const FORMS = {
