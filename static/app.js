@@ -23,7 +23,7 @@ function table(id, cols, rows, empty) {
   cols.forEach(([h, , c]) => head.append(Object.assign(el("th", h, c), { scope: "col" })));
   t.replaceChildren(head, ...rows.map((r) => {
     const tr = el("tr");
-    cols.forEach(([, f, c]) => { const v = f(r), td = el("td", null, c); td.append(v instanceof Node ? v : String(v)); tr.append(td); });
+    cols.forEach(([, f, c]) => { const v = f(r), td = el("td", null, c); td.append(v instanceof Node ? v : String(v)); td.classList.toggle("none", v === "–"); tr.append(td); });
     return tr;
   }));
 }
@@ -39,12 +39,13 @@ function render() {
   $("status").textContent = (S.ha_error ? `Charger not updating: ${S.ha_error}` : !lv ? "No charger data yet"
     : (status[live.status] || live.status) + (live.status === "charging" ? ` at ${num(live.p)} kW, ${num(live.e)} kWh so far` : ""))
     + ` · ${S.tariff} ${eur(S.price, 3)}/kWh`;
+  $("status").className = "muted " + (S.ha_error || live?.status === "fault" ? "bad" : live?.status === "charging" ? "on" : ["plugged_in", "charged", "paused", "waiting"].includes(live?.status) ? "ready" : "");
   const car = S.car, at = Math.max(car.km?.ts ?? 0, car.soc?.ts ?? 0);
   $("car").textContent = at ? `Car: ${[car.soc && `battery ${num(car.soc.value, 0)} %`, car.km && `${num(car.km.value, 0)} km`].filter(Boolean).join(", ")} · ${date(at)}` : "";
-  const tiles = [[eur(t.cost_100), "electricity per 100 km"], [eur(t.cost_100 == null ? null : t.cost_100 / 100, 3), "electricity per km"],
-    [num(t.kwh_100), "kWh per 100 km"], [num(t.km, 0), "km measured"], [num(t.kwh), "kWh charged"], [eur(t.cost), "electricity cost"]];
-  if (t.other > 0) tiles.push([eur(t.all_cost_100), "all costs per 100 km"], [eur(t.other), "other costs"]);
-  $("tiles").replaceChildren(...tiles.map(([v, l]) => { const d = el("div", null, "tile"); d.append(el("b", v), el("span", l)); return d; }));
+  const tiles = [[eur(t.cost_100), "electricity per 100 km", "cost"], [eur(t.cost_100 == null ? null : t.cost_100 / 100, 3), "electricity per km", "cost"],
+    [num(t.kwh_100), "kWh per 100 km", "energy"], [num(t.km, 0), "km measured", "km"], [num(t.kwh), "kWh charged", "energy"], [eur(t.cost), "electricity cost", "cost"]];
+  if (t.other > 0) tiles.push([eur(t.all_cost_100), "all costs per 100 km", "other"], [eur(t.other), "other costs", "other"]);
+  $("tiles").replaceChildren(...tiles.map(([v, l, hue]) => { const d = el("div", null, `tile ${hue}${v === "–" ? " none" : ""}`); d.append(el("b", v), el("span", l)); return d; }));
   $("hint").textContent = t.battery
     ? `Costs per km include the change in battery level: 1 % ≈ ${num(S.kwh_per_pct, 2)} kWh at the charger, ${S.kwh_per_pct_from
       ? `measured over ${S.kwh_per_pct_from} home charge${S.kwh_per_pct_from > 1 ? "s" : ""}` : "estimated until a home charge measures it"}.`
@@ -52,18 +53,18 @@ function render() {
     ? "Costs per km appear once the car has reported its battery level at two times at least 50 km apart, or when there are two odometer readings with a charge between them."
     : "Costs per km cover the time between the first and last odometer reading. There are no battery levels for this time, so they get more accurate with every charge.";
 
-  const period = (first) => [first, ["kWh", (r) => num(r.kwh), "n"], ["Electricity", (r) => eur(r.cost), "n"], ["km", (r) => num(r.km, 0), "n"],
-    ["€/100 km", (r) => eur(r.cost_100), "n"], ["kWh/100 km", (r) => num(r.kwh_100), "n"], ["Charges", (r) => r.charges, "n"], ["Other costs", (r) => eur(r.other), "n"]];
+  const period = (first) => [first, ["kWh", (r) => num(r.kwh), "n energy"], ["Electricity", (r) => eur(r.cost), "n cost"], ["km", (r) => num(r.km, 0), "n km"],
+    ["€/100 km", (r) => eur(r.cost_100), "n cost"], ["kWh/100 km", (r) => num(r.kwh_100), "n energy"], ["Charges", (r) => r.charges, "n"], ["Other costs", (r) => eur(r.other), "n other"]];
   table("months", period(["Month", (r) => r.month]), S.months, "Nothing yet");
   table("years", period(["Year", (r) => r.year]), S.years, "Nothing yet");
-  table("charges", [["Start", (r) => date(r.start)], ["kWh", (r) => num(r.kwh), "n"], ["Cost", (r) => eur(r.cost), "n"],
-    ["Where", (r) => r.kind === "home" ? "Home" : r.place || "Away"], ["Battery", battery, "n"], ["Time", (r) => r.charging ? "charging" : duration(r.end - r.start)],
+  table("charges", [["Start", (r) => date(r.start)], ["kWh", (r) => num(r.kwh), "n energy"], ["Cost", (r) => eur(r.cost), "n cost"],
+    ["Where", (r) => r.kind === "home" ? el("span", "Home", "badge") : el("span", r.place || "Away", "badge away")], ["Battery", battery, "n"], ["Time", (r) => r.charging ? "charging" : duration(r.end - r.start)],
     ["€/kWh", (r) => eur(r.kwh ? r.cost / r.kwh : null, 3), "n"], ["Note", (r) => r.note, "wrap"], edit("charge")], S.charges, "No charges yet");
-  table("odometer", [["Date", (r) => date(r.ts)], ["km", (r) => num(r.km, 0), "n"],
+  table("odometer", [["Date", (r) => date(r.ts)], ["km", (r) => num(r.km, 0), "n km"],
     ["Note", (r) => r.source === "car" ? "From the car" : r.ignored ? `Not used, doesn't match the car. ${r.note}` : r.note, "wrap"],
     ["", (r) => r.source === "car" ? "" : edit("odometer")[1](r), "n"]],
     S.odometer.filter((r) => r.source !== "car" || r.ts > Date.now() / 1000 - 31 * 86400), "Add the current reading to start measuring");
-  table("expenses", [["Date", (r) => date(r.ts, false)], ["Type", (r) => r.category], ["Amount", (r) => eur(r.amount), "n"], ["Note", (r) => r.note, "wrap"], edit("expense")],
+  table("expenses", [["Date", (r) => date(r.ts, false)], ["Type", (r) => r.category], ["Amount", (r) => eur(r.amount), "n other"], ["Note", (r) => r.note, "wrap"], edit("expense")],
     S.expenses, "Insurance, servicing, tyres… Kept apart from the electricity cost");
 }
 
