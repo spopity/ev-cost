@@ -86,10 +86,11 @@ function svg(tag, attrs, text) {
   if (text != null) e.textContent = text;
   return e;
 }
-function niceMax(v) {
-  if (!(v > 0)) return 10;
-  const p = 10 ** Math.floor(Math.log10(v)), f = v / p;
-  return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p;
+function axis(v) {   // gridline step of 1, 2 or 5 × a power of ten, at most 5 steps
+  if (!(v > 0)) return { step: 5, n: 2 };
+  const raw = v / 4, p = 10 ** Math.floor(Math.log10(raw)), f = raw / p;
+  const step = (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p;
+  return { step, n: Math.ceil(v / step) };
 }
 function drawKm() {
   const box = $("kmchart"), tip = $("tip");
@@ -101,12 +102,12 @@ function drawKm() {
   tip.hidden = true;
   if (!rows.length) return box.replaceChildren(el("p", "Nothing yet", "muted"));
   const W = Math.max(280, box.clientWidth), H = 220, L = 40, R = 8, T = 18, B = 24, ph = H - T - B;
-  const max = niceMax(Math.max(...rows.map((r) => r.km || 0)));
+  const { step, n } = axis(Math.max(...rows.map((r) => r.km || 0))), max = step * n;
   const slot = (W - L - R) / Math.max(rows.length, 6), bw = Math.min(24, slot * 0.6);
   const y = (v) => T + ph - v / max * ph;
   const g = svg("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `Km driven per ${kmSpan.slice(0, -1)}` });
-  for (let i = 0; i <= 4; i++) {
-    const v = max * i / 4;
+  for (let i = 0; i <= n; i++) {
+    const v = step * i;
     g.append(svg("line", { class: "grid", x1: L, x2: W - R, y1: y(v), y2: y(v) }), svg("text", { x: L - 6, y: y(v) + 4, "text-anchor": "end" }, num(v, 0)));
   }
   const every = Math.ceil(rows.length / Math.floor((W - L - R) / 44));
