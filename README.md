@@ -33,3 +33,7 @@ Install or update: `./install.sh`. Tests: `python3 -m unittest discover`.
   already driven more than 5 km.
 - **Other costs** (insurance, tyres...) are never mixed into the electricity figures.
 - Deleted entries are only hidden (`deleted=1` in the database).
+
+## License
+
+MIT, see [LICENSE](LICENSE).
