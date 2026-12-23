@@ -60,6 +60,17 @@ def battery(x, until, soc, odo):
     return before, after
 
 
+def odometer_at(x, odo, now):
+    """Odometer during a charge: the car stands still while charging, so a reading taken during the charge is exact;
+    otherwise the last reading before it started. None when the car hadn't reported yet."""
+    end = now if x["charging"] else x["end"]
+    during = [p["km"] for p in odo if x["start"] <= p["ts"] <= end]
+    if during:
+        return during[0]
+    before = [p["km"] for p in odo if p["ts"] <= x["start"]]
+    return before[-1] if before else None
+
+
 def anchors(soc, odo, charges):
     """Times when both the odometer and battery level are known, outside charging (a charge would be half counted)."""
     busy = [(x["start"] - 60, float("inf") if x["charging"] else x["end"] + 60) if x["source"] == "charger"
@@ -136,6 +147,11 @@ def build(c, tz, now, price=None, battery_kwh=54.4, efficiency=0.88):
     odo = merge(manual, car["km"])
     for x, after in zip(charges, charges[1:] + [None]):
         x["soc_start"], x["soc_end"] = battery(x, after["start"] if after else float("inf"), car["soc"], odo)
+    prev = None
+    for x in charges:   # oldest first
+        x["odometer"] = odometer_at(x, odo, now)
+        x["km_since"] = x["odometer"] - prev if x["odometer"] is not None and prev is not None else None
+        prev = x["odometer"]
     per_pct, measured = kwh_per_pct(charges, battery_kwh, efficiency)
     kwh = sum(x["kwh"] for x in charges)
     ctx = {"anchors": anchors(car["soc"], odo, charges), "kwh_per_pct": per_pct,

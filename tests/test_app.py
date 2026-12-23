@@ -154,6 +154,19 @@ class CarTest(Base):
         self.assertAlmostEqual(t["kwh_100"], 20 / 150 * 100)
         self.assertAlmostEqual(t["cost_100"], 4 / 150 * 100)
 
+    def test_odometer_per_charge(self):
+        self.car(("km", 5000, 1000), ("km", 9000, 1040), ("km", 9900, 1040), ("km", 20000, 1100), ("km", 30500, 1100))
+        with storage.connect(self.cfg.db_path) as c:
+            for start, end in ((1000, 2000),       # before the car ever reported
+                               (9600, 12000),      # a reading taken during the charge
+                               (30000, 32000)):    # the last reading before it
+                c.execute("INSERT INTO charges(source,kind,start,end,kwh,cost,charging,last_d) VALUES('charger','home',?,?,10,2,0,0)",
+                          (T + start, T + end))
+        old, mid, new = self.build()["charges"][::-1]
+        self.assertEqual((old["odometer"], old["km_since"]), (None, None))
+        self.assertEqual((mid["odometer"], mid["km_since"]), (1040, None))
+        self.assertEqual((new["odometer"], new["km_since"]), (1100, 60))
+
     def test_weeks_and_cost_of_km(self):
         self.car(("km", 0, 1000), ("soc", 0, 80), ("km", 3600, 1100), ("soc", 3600, 60), ("km", 7100, 1100),
                  ("soc", 7100, 90), ("km", 9 * 86400, 1150), ("soc", 9 * 86400, 80))

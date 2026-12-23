@@ -68,7 +68,8 @@ function render() {
   table("months", period(["Month", (r) => r.month]), S.months, "Nothing yet");
   table("years", period(["Year", (r) => r.year]), S.years, "Nothing yet");
   table("charges", [["Start", (r) => date(r.start)], ["kWh", (r) => num(r.kwh), "n energy"], ["Cost", (r) => eur(r.cost), "n cost"],
-    ["Where", (r) => r.kind === "home" ? el("span", "Home", "badge") : el("span", r.place || "Away", "badge away")], ["Battery", battery, "n"], ["Time", (r) => r.charging ? "charging" : duration(r.end - r.start)],
+    ["Where", (r) => r.kind === "home" ? el("span", "Home", "badge") : el("span", r.place || "Away", "badge away")], ["Battery", battery, "n"],
+    ["Odometer", (r) => num(r.odometer, 0), "n km"], ["km since last", (r) => num(r.km_since, 0), "n km"], ["Time", (r) => r.charging ? "charging" : duration(r.end - r.start)],
     ["€/kWh", (r) => eur(r.kwh ? r.cost / r.kwh : null, 3), "n"], ["Note", (r) => r.note, "wrap"], edit("charge")], S.charges, "No charges yet");
   table("odometer", [["Date", (r) => date(r.ts)], ["km", (r) => num(r.km, 0), "n km"],
     ["Note", (r) => r.source === "car" ? "From the car" : r.ignored ? `Not used, doesn't match the car. ${r.note}` : r.note, "wrap"],

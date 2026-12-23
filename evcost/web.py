@@ -104,9 +104,11 @@ def export(data, kind, tz):
     r = lambda v, n=2: "" if v is None else round(v, n)  # noqa: E731
     safe = lambda s: "'" + s if s[:1] in ("=", "+", "-", "@") else s  # noqa: E731  (no formulas in Excel)
     if kind == "charges":
-        return (["start", "end", "where", "place", "kwh", "cost", "note", "battery_start", "battery_end"],
+        return (["start", "end", "where", "place", "kwh", "cost", "note", "battery_start", "battery_end", "odometer",
+                 "km_since_last_charge"],
                 [[local(x["start"]), local(x["end"]), x["kind"], safe(x["place"]), r(x["kwh"]), r(x["cost"]),
-                  safe(x["note"]), r(x["soc_start"], 0), r(x["soc_end"], 0)] for x in data["charges"]])
+                  safe(x["note"]), r(x["soc_start"], 0), r(x["soc_end"], 0), r(x["odometer"], 0), r(x["km_since"], 0)]
+                 for x in data["charges"]])
     if kind == "odometer":
         return ["date", "km", "note", "source"], [[local(x["ts"]), x["km"], safe(x["note"]), x["source"]] for x in data["odometer"]]
     if kind == "expenses":
